@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ConsentLog - シンプル合意記録</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .hold-btn { transition: transform 0.1s ease; user-select: none; }
+    .hold-btn:active { transform: scale(0.98); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center p-4">
+
+  <div class="w-full max-w-md space-y-5 my-auto">
+    <!-- ヘッダー -->
+    <header class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight text-white">ConsentLog</h1>
+        <p class="text-xs text-slate-400">完全ローカル・0円運用 簡易合意記録</p>
+      </div>
+      <button onclick="resetAll()" class="text-xs text-slate-400 hover:text-white border border-slate-700 px-2.5 py-1 rounded">
+        新規作成
+      </button>
+    </header>
+
+    <!-- 注意書き -->
+    <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3 text-xs text-slate-400 leading-relaxed">
+      ※本ツールはお互いの意思確認と記録保全を支援するものです。同意はいつでも撤回でき、法的な免責を保証するものではありません。
+    </div>
+
+    <!-- STEP 1: 作成 & 判断能力チェック -->
+    <section id="step-create" class="space-y-4 bg-slate-900 p-5 rounded-2xl border border-slate-800">
+      <div class="space-y-1">
+        <span class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Step 1 / 事前確認</span>
+        <h2 class="text-base font-bold">基本情報と判断能力チェック</h2>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">自分のニックネーム</label>
+          <input id="input-user-a" type="text" placeholder="例: Aさん" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">相手のニックネーム</label>
+          <input id="input-user-b" type="text" placeholder="例: Bさん" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <!-- 簡易計算問題（判断能力テスト） -->
+      <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2">
+        <p class="text-xs text-slate-300 font-medium">判断能力（シラフ）確認クイズ</p>
+        <div class="flex items-center justify-between">
+          <span id="math-question" class="text-lg font-mono font-bold text-emerald-400">14 + 23 = ?</span>
+          <input id="math-answer" type="number" inputmode="numeric" placeholder="答え" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-center text-base font-mono text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <label class="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer">
+        <input id="check-freewill" type="checkbox" class="mt-0.5 rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0" />
+        <span>お互いの自由な意思に基づいており、強要や過度な飲酒による判断力低下はありません。</span>
+      </label>
+
+      <!-- 長押し同意ボタン -->
+      <div class="pt-1">
+        <button id="btn-hold-consent"
+          onmousedown="startHold()" onmouseup="cancelHold()" onmouseleave="cancelHold()"
+          ontouchstart="startHold(event)" ontouchend="cancelHold()"
+          class="hold-btn relative w-full overflow-hidden bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl shadow-lg">
+          <div id="hold-progress" class="absolute inset-y-0 left-0 bg-emerald-400/40 w-0 pointer-events-none"></div>
+          <span id="hold-label" class="relative z-10 text-sm">1.5秒長押しして同意を記録</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 2: 記録完了・撤回・事後確認画面 -->
+    <section id="step-active" class="hidden space-y-4">
+      <!-- ステータスカード -->
+      <div id="status-card" class="p-5 rounded-2xl border bg-emerald-950/30 border-emerald-700/60 space-y-3">
+        <div class="flex items-center justify-between">
+          <span id="status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            合意記録済み（有効）
+          </span>
+          <span id="record-id-display" class="text-xs font-mono text-slate-400">#------</span>
+        </div>
+
+        <div class="text-sm space-y-1 text-slate-200">
+          <p><span class="text-slate-400 text-xs">当事者：</span><strong id="disp-parties">-</strong></p>
+          <p><span class="text-slate-400 text-xs">同意日時：</span><span id="disp-consented-at" class="font-mono text-xs">-</span></p>
+          <p id="row-revoked-at" class="hidden text-rose-300"><span class="text-rose-400 text-xs">撤回日時：</span><span id="disp-revoked-at" class="font-mono text-xs">-</span></p>
+          <p id="row-after-at" class="hidden text-sky-300"><span class="text-sky-400 text-xs">事後確認：</span><span id="disp-after-at" class="font-mono text-xs">-</span></p>
+        </div>
+
+        <!-- SHA-256 ハッシュ -->
+        <div class="bg-slate-950/90 p-2.5 rounded-lg border border-slate-800 space-y-1">
+          <p class="text-[10px] text-slate-400 uppercase tracking-wider">改ざん検知用 SHA-256 ハッシュ</p>
+          <p id="disp-hash" class="text-[11px] font-mono text-emerald-400 break-all leading-tight">-</p>
+        </div>
+      </div>
+
+      <!-- アクションボタン（撤回 / 事後確認） -->
+      <div id="action-controls" class="grid grid-cols-1 gap-3">
+        <!-- 事後確認ボタン -->
+        <div id="after-check-box" class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-2.5">
+          <p class="text-xs font-semibold text-slate-200">事後確認（アフターチェック）</p>
+          <p class="text-xs text-slate-400">行為終了後、お互い冷静な状態で「途中撤回や無理強いがなかったこと」を確認して記録を確定します。</p>
+          <button onclick="completeAfterCheck()" class="w-full bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold py-2.5 rounded-lg">
+            問題なし（事後確認を完了する）
+          </button>
+        </div>
+
+        <!-- いつでも撤回ボタン -->
+        <button id="btn-revoke" onclick="revokeConsent()" class="w-full bg-rose-950/60 hover:bg-rose-900/80 border border-rose-700/70 text-rose-200 text-sm font-bold py-3 rounded-xl">
+          同意を撤回する（いつでも有効）
+        </button>
+      </div>
+
+      <!-- 共有用リンク（相手への共有・保存用） -->
+      <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-2">
+        <p class="text-xs font-semibold text-slate-300">相手への共有・記録保存用URL</p>
+        <p class="text-[11px] text-slate-400">サーバーを使わないため、このURL自体に記録データが暗号化風に埋め込まれています。LINEやメモに送って保管してください。</p>
+        <div class="flex gap-2">
+          <input id="share-url" type="text" readonly class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-300" />
+          <button onclick="copyShareUrl()" id="btn-copy" class="shrink-0 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+            コピー
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let expectedMathAnswer = 0;
+    let holdTimer = null;
+    let holdStart = 0;
+    const HOLD_DURATION = 1500; // 1.5秒長押し
+    let currentRecord = null;
+
+    // 初期化
+    window.addEventListener("DOMContentLoaded", () => {
+      generateMathQuiz();
+      const params = new URLSearchParams(window.location.search);
+      const encoded = params.get("d");
+      if (encoded) {
+        try {
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(encoded))));
+          currentRecord = decoded;
+          renderActiveRecord();
+          return;
+        } catch (e) {
+          console.error("URLデータの読み込みに失敗しました", e);
+        }
+      }
+      const saved = localStorage.getItem("consent_record_latest");
+      if (saved) {
+        currentRecord = JSON.parse(saved);
+        renderActiveRecord();
+      }
+    });
+
+    function generateMathQuiz() {
+      const a = Math.floor(Math.random() * 20) + 11;
+      const b = Math.floor(Math.random() * 20) + 11;
+      expectedMathAnswer = a + b;
+      document.getElementById("math-question").textContent = `${a} + ${b} = ?`;
+      document.getElementById("math-answer").value = "";
+    }
+
+    function startHold(e) {
+      if (e) e.preventDefault();
+      const userA = document.getElementById("input-user-a").value.trim();
+      const userB = document.getElementById("input-user-b").value.trim();
+      const ans = parseInt(document.getElementById("math-answer").value, 10);
+      const checked = document.getElementById("check-freewill").checked;
+
+      if (!userA || !userB) {
+        alert("双方のニックネームを入力してください。");
+        return;
+      }
+      if (ans !== expectedMathAnswer) {
+        alert("判断能力確認クイズの答えが正しくありません。");
+        generateMathQuiz();
+        return;
+      }
+      if (!checked) {
+        alert("自由な意思に基づく確認チェックを入れてください。");
+        return;
+      }
+
+      holdStart = Date.now();
+      const progress = document.getElementById("hold-progress");
+      holdTimer = setInterval(() => {
+        const elapsed = Date.now() - holdStart;
+        const pct = Math.min(100, (elapsed / HOLD_DURATION) * 100);
+        progress.style.width = pct + "%";
+        if (elapsed >= HOLD_DURATION) {
+          clearInterval(holdTimer);
+          holdTimer = null;
+          createConsentRecord(userA, userB);
+        }
+      }, 30);
+    }
+
+    function cancelHold() {
+      if (holdTimer) {
+        clearInterval(holdTimer);
+        holdTimer = null;
+      }
+      document.getElementById("hold-progress").style.width = "0%";
+    }
+
+    async function computeSha256(obj) {
+      const payload = JSON.stringify({
+        id: obj.id,
+        userA: obj.userA,
+        userB: obj.userB,
+        consentedAt: obj.consentedAt,
+        revokedAt: obj.revokedAt,
+        afterCheckedAt: obj.afterCheckedAt,
+        status: obj.status
+      });
+      const buf = new TextEncoder().encode(payload);
+      const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function createConsentRecord(userA, userB) {
+      const now = new Date().toISOString();
+      const id = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const record = {
+        id,
+        userA,
+        userB,
+        consentedAt: now,
+        revokedAt: null,
+        afterCheckedAt: null,
+        status: "ACTIVE",
+        hash: ""
+      };
+      record.hash = await computeSha256(record);
+      currentRecord = record;
+      saveAndSync();
+      renderActiveRecord();
+    }
+
+    async function revokeConsent() {
+      if (!currentRecord || currentRecord.status === "REVOKED") return;
+      if (!confirm("本当に同意を撤回しますか？この操作は記録に残ります。")) return;
+      currentRecord.status = "REVOKED";
+      currentRecord.revokedAt = new Date().toISOString();
+      currentRecord.hash = await computeSha256(currentRecord);
+      saveAndSync();
+      renderActiveRecord();
+    }
+
+    async function completeAfterCheck() {
+      if (!currentRecord || currentRecord.status !== "ACTIVE") return;
+      if (!confirm("事後確認を完了して記録を確定しますか？")) return;
+      currentRecord.status = "COMPLETED";
+      currentRecord.afterCheckedAt = new Date().toISOString();
+      currentRecord.hash = await computeSha256(currentRecord);
+      saveAndSync();
+      renderActiveRecord();
+    }
+
+    function saveAndSync() {
+      localStorage.setItem("consent_record_latest", JSON.stringify(currentRecord));
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(currentRecord))));
+      const url = `${window.location.origin}${window.location.pathname}?d=${encodeURIComponent(encoded)}`;
+      window.history.replaceState(null, "", `?d=${encodeURIComponent(encoded)}`);
+      document.getElementById("share-url").value = url;
+    }
+
+    function renderActiveRecord() {
+      document.getElementById("step-create").classList.add("hidden");
+      document.getElementById("step-active").classList.remove("hidden");
+
+      const r = currentRecord;
+      document.getElementById("record-id-display").textContent = `#${r.id}`;
+      document.getElementById("disp-parties").textContent = `${r.userA} ＆ ${r.userB}`;
+      document.getElementById("disp-consented-at").textContent = new Date(r.consentedAt).toLocaleString("ja-JP");
+      document.getElementById("disp-hash").textContent = r.hash;
+
+      const badge = document.getElementById("status-badge");
+      const card = document.getElementById("status-card");
+      const afterBox = document.getElementById("after-check-box");
+      const btnRevoke = document.getElementById("btn-revoke");
+
+      if (r.status === "REVOKED") {
+        badge.textContent = "同意撤回済み";
+        badge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40";
+        card.className = "p-5 rounded-2xl border bg-rose-950/30 border-rose-700/60 space-y-3";
+        document.getElementById("row-revoked-at").classList.remove("hidden");
+        document.getElementById("disp-revoked-at").textContent = new Date(r.revokedAt).toLocaleString("ja-JP");
+        afterBox.classList.add("hidden");
+        btnRevoke.classList.add("hidden");
+      } else if (r.status === "COMPLETED") {
+        badge.textContent = "事後確認完了（確定）";
+        badge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40";
+        card.className = "p-5 rounded-2xl border bg-sky-950/30 border-sky-700/60 space-y-3";
+        document.getElementById("row-after-at").classList.remove("hidden");
+        document.getElementById("disp-after-at").textContent = new Date(r.afterCheckedAt).toLocaleString("ja-JP");
+        afterBox.classList.add("hidden");
+        btnRevoke.classList.add("hidden");
+      } else {
+        badge.textContent = "合意記録済み（有効）";
+        badge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        card.className = "p-5 rounded-2xl border bg-emerald-950/30 border-emerald-700/60 space-y-3";
+        afterBox.classList.remove("hidden");
+        btnRevoke.classList.remove("hidden");
+      }
+
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(r))));
+      document.getElementById("share-url").value = `${window.location.origin}${window.location.pathname}?d=${encodeURIComponent(encoded)}`;
+    }
+
+    function copyShareUrl() {
+      const input = document.getElementById("share-url");
+      input.select();
+      navigator.clipboard.writeText(input.value);
+      const btn = document.getElementById("btn-copy");
+      btn.textContent = "完了!";
+      setTimeout(() => btn.textContent = "コピー", 1500);
+    }
+
+    function resetAll() {
+      if (currentRecord && !confirm("現在の画面を閉じて新規作成に戻りますか？（コピーしたURLからはいつでも再表示できます）")) return;
+      localStorage.removeItem("consent_record_latest");
+      currentRecord = null;
+      window.history.replaceState(null, "", window.location.pathname);
+      document.getElementById("step-active").classList.add("hidden");
+      document.getElementById("step-create").classList.remove("hidden");
+      document.getElementById("hold-progress").style.width = "0%";
+      generateMathQuiz();
+    }
+  </script>
+</body>
+</html>
