@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ConsentLog - シンプル合意記録</title>
+  <title>ConsentLog - 合意確認・記録</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -18,7 +18,7 @@
     <header class="flex items-center justify-between border-b border-slate-800 pb-3">
       <div>
         <h1 class="text-lg font-bold tracking-tight text-white">ConsentLog</h1>
-        <p class="text-xs text-slate-400">完全ローカル・0円運用 簡易合意記録</p>
+        <p class="text-xs text-slate-400">お互いの意思確認と記録の保全</p>
       </div>
       <button onclick="resetAll()" class="text-xs text-slate-400 hover:text-white border border-slate-700 px-2.5 py-1 rounded">
         新規作成
@@ -27,14 +27,14 @@
 
     <!-- 注意書き -->
     <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3 text-xs text-slate-400 leading-relaxed">
-      ※本ツールはお互いの意思確認と記録保全を支援するものです。同意はいつでも撤回でき、法的な免責を保証するものではありません。
+      ※本サービスはお互いの意思確認と記録保全を支援するものです。同意はいつでも撤回でき、法的な免責を保証するものではありません。
     </div>
 
     <!-- STEP 1: 作成 & 判断能力チェック -->
     <section id="step-create" class="space-y-4 bg-slate-900 p-5 rounded-2xl border border-slate-800">
       <div class="space-y-1">
         <span class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Step 1 / 事前確認</span>
-        <h2 class="text-base font-bold">基本情報と判断能力チェック</h2>
+        <h2 class="text-base font-bold">当事者情報と判断能力テスト</h2>
       </div>
 
       <div class="grid grid-cols-2 gap-3">
@@ -48,12 +48,34 @@
         </div>
       </div>
 
-      <!-- 簡易計算問題（判断能力テスト） -->
-      <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2">
-        <p class="text-xs text-slate-300 font-medium">判断能力（シラフ）確認クイズ</p>
+      <!-- 判断能力テスト①：2段階計算 -->
+      <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2.5">
         <div class="flex items-center justify-between">
-          <span id="math-question" class="text-lg font-mono font-bold text-emerald-400">14 + 23 = ?</span>
+          <p class="text-xs text-slate-300 font-medium">確認①：暗算テスト</p>
+          <button type="button" onclick="generateMathQuiz()" class="text-[11px] text-slate-400 hover:text-white underline">問題を更新</button>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span id="math-question" class="text-lg font-mono font-bold text-emerald-400">14 × 3 - 17 = ?</span>
           <input id="math-answer" type="number" inputmode="numeric" placeholder="答え" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-center text-base font-mono text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <!-- 判断能力テスト②：制限時間付き順番タップ -->
+      <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-slate-300 font-medium">確認②：順番タップ（5秒以内）</p>
+          <span id="reflex-status" class="text-xs font-mono text-amber-400">未完了</span>
+        </div>
+        <p class="text-[11px] text-slate-400">「開始」を押した後、1 → 2 → 3 → 4 の順に素早くタップしてください。</p>
+
+        <div id="reflex-start-wrap">
+          <button type="button" onclick="startReflexTest()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2.5 rounded-lg border border-slate-700">
+            テストを開始する
+          </button>
+        </div>
+
+        <div id="reflex-grid" class="hidden grid grid-cols-4 gap-2 pt-1">
+          <!-- JSで1〜4のボタンをランダム順生成 -->
         </div>
       </div>
 
@@ -69,7 +91,7 @@
           ontouchstart="startHold(event)" ontouchend="cancelHold()"
           class="hold-btn relative w-full overflow-hidden bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl shadow-lg">
           <div id="hold-progress" class="absolute inset-y-0 left-0 bg-emerald-400/40 w-0 pointer-events-none"></div>
-          <span id="hold-label" class="relative z-10 text-sm">1.5秒長押しして同意を記録</span>
+          <span id="hold-label" class="relative z-10 text-sm">2秒間長押しして同意を記録</span>
         </button>
       </div>
     </section>
@@ -88,6 +110,7 @@
         <div class="text-sm space-y-1 text-slate-200">
           <p><span class="text-slate-400 text-xs">当事者：</span><strong id="disp-parties">-</strong></p>
           <p><span class="text-slate-400 text-xs">同意日時：</span><span id="disp-consented-at" class="font-mono text-xs">-</span></p>
+          <p><span class="text-slate-400 text-xs">判断テスト：</span><span id="disp-test-result" class="font-mono text-xs text-emerald-300">-</span></p>
           <p id="row-revoked-at" class="hidden text-rose-300"><span class="text-rose-400 text-xs">撤回日時：</span><span id="disp-revoked-at" class="font-mono text-xs">-</span></p>
           <p id="row-after-at" class="hidden text-sky-300"><span class="text-sky-400 text-xs">事後確認：</span><span id="disp-after-at" class="font-mono text-xs">-</span></p>
         </div>
@@ -104,7 +127,7 @@
         <!-- 事後確認ボタン -->
         <div id="after-check-box" class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-2.5">
           <p class="text-xs font-semibold text-slate-200">事後確認（アフターチェック）</p>
-          <p class="text-xs text-slate-400">行為終了後、お互い冷静な状態で「途中撤回や無理強いがなかったこと」を確認して記録を確定します。</p>
+          <p class="text-xs text-slate-400">お互い冷静な状態で、行為の途中で撤回したい場面や無理強いがなかったことを確認して記録を確定します。</p>
           <button onclick="completeAfterCheck()" class="w-full bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold py-2.5 rounded-lg">
             問題なし（事後確認を完了する）
           </button>
@@ -116,10 +139,10 @@
         </button>
       </div>
 
-      <!-- 共有用リンク（相手への共有・保存用） -->
+      <!-- 共有用リンク -->
       <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-2">
-        <p class="text-xs font-semibold text-slate-300">相手への共有・記録保存用URL</p>
-        <p class="text-[11px] text-slate-400">サーバーを使わないため、このURL自体に記録データが暗号化風に埋め込まれています。LINEやメモに送って保管してください。</p>
+        <p class="text-xs font-semibold text-slate-300">相手への共有・控え用リンク</p>
+        <p class="text-[11px] text-slate-400">このリンクを相手に送るか保存しておくと、後から双方で記録の確認や事後チェックを行えます。</p>
         <div class="flex gap-2">
           <input id="share-url" type="text" readonly class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-300" />
           <button onclick="copyShareUrl()" id="btn-copy" class="shrink-0 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
@@ -132,12 +155,17 @@
 
   <script>
     let expectedMathAnswer = 0;
+    let reflexPassed = false;
+    let reflexElapsedSec = null;
+    let reflexStartTime = 0;
+    let reflexNextNum = 1;
+    let reflexTimeout = null;
+
     let holdTimer = null;
     let holdStart = 0;
-    const HOLD_DURATION = 1500; // 1.5秒長押し
+    const HOLD_DURATION = 2000; // 2.0秒長押し
     let currentRecord = null;
 
-    // 初期化
     window.addEventListener("DOMContentLoaded", () => {
       generateMathQuiz();
       const params = new URLSearchParams(window.location.search);
@@ -159,12 +187,87 @@
       }
     });
 
+    // 2段階の暗算問題生成 (a × b ± c)
     function generateMathQuiz() {
-      const a = Math.floor(Math.random() * 20) + 11;
-      const b = Math.floor(Math.random() * 20) + 11;
-      expectedMathAnswer = a + b;
-      document.getElementById("math-question").textContent = `${a} + ${b} = ?`;
+      const a = Math.floor(Math.random() * 8) + 12; // 12〜19
+      const b = Math.floor(Math.random() * 4) + 3;  // 3〜6
+      const c = Math.floor(Math.random() * 19) + 11; // 11〜29
+      const isSub = Math.random() > 0.4;
+      if (isSub) {
+        expectedMathAnswer = a * b - c;
+        document.getElementById("math-question").textContent = `${a} × ${b} - ${c} = ?`;
+      } else {
+        expectedMathAnswer = a * b + c;
+        document.getElementById("math-question").textContent = `${a} × ${b} + ${c} = ?`;
+      }
       document.getElementById("math-answer").value = "";
+    }
+
+    // 制限時間付き順番タップテスト
+    function startReflexTest() {
+      reflexPassed = false;
+      reflexElapsedSec = null;
+      reflexNextNum = 1;
+      if (reflexTimeout) clearTimeout(reflexTimeout);
+
+      const statusEl = document.getElementById("reflex-status");
+      statusEl.textContent = "計測中... (5.0秒以内)";
+      statusEl.className = "text-xs font-mono text-sky-400";
+
+      const nums = [1, 2, 3, 4].sort(() => Math.random() - 0.5);
+      const grid = document.getElementById("reflex-grid");
+      grid.innerHTML = "";
+      nums.forEach(num => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = num;
+        btn.dataset.num = num;
+        btn.className = "bg-slate-800 hover:bg-slate-700 text-white font-mono font-bold text-lg py-3 rounded-lg border border-slate-600 active:scale-95 transition";
+        btn.onclick = () => handleReflexTap(num, btn);
+        grid.appendChild(btn);
+      });
+
+      document.getElementById("reflex-start-wrap").classList.add("hidden");
+      grid.classList.remove("hidden");
+      reflexStartTime = Date.now();
+
+      reflexTimeout = setTimeout(() => {
+        if (!reflexPassed) {
+          failReflexTest("時間切れ（5秒超過）");
+        }
+      }, 5000);
+    }
+
+    function handleReflexTap(num, btn) {
+      if (num !== reflexNextNum) {
+        clearTimeout(reflexTimeout);
+        failReflexTest("順番ミス");
+        return;
+      }
+      btn.className = "bg-emerald-600/40 text-emerald-300 font-mono font-bold text-lg py-3 rounded-lg border border-emerald-500/50";
+      btn.disabled = true;
+      reflexNextNum++;
+
+      if (reflexNextNum > 4) {
+        clearTimeout(reflexTimeout);
+        const sec = ((Date.now() - reflexStartTime) / 1000).toFixed(2);
+        reflexPassed = true;
+        reflexElapsedSec = sec;
+        const statusEl = document.getElementById("reflex-status");
+        statusEl.textContent = `クリア (${sec}秒)`;
+        statusEl.className = "text-xs font-mono text-emerald-400 font-bold";
+      }
+    }
+
+    function failReflexTest(reason) {
+      reflexPassed = false;
+      const statusEl = document.getElementById("reflex-status");
+      statusEl.textContent = `失敗: ${reason}`;
+      statusEl.className = "text-xs font-mono text-rose-400";
+      document.getElementById("reflex-grid").classList.add("hidden");
+      const wrap = document.getElementById("reflex-start-wrap");
+      wrap.classList.remove("hidden");
+      wrap.querySelector("button").textContent = "もう一度やり直す";
     }
 
     function startHold(e) {
@@ -179,8 +282,12 @@
         return;
       }
       if (ans !== expectedMathAnswer) {
-        alert("判断能力確認クイズの答えが正しくありません。");
+        alert("確認①（暗算テスト）の答えが正しくありません。");
         generateMathQuiz();
+        return;
+      }
+      if (!reflexPassed) {
+        alert("確認②（順番タップテスト）を5秒以内にクリアしてください。");
         return;
       }
       if (!checked) {
@@ -197,7 +304,7 @@
         if (elapsed >= HOLD_DURATION) {
           clearInterval(holdTimer);
           holdTimer = null;
-          createConsentRecord(userA, userB);
+          createConsentRecord(userA, userB, reflexElapsedSec);
         }
       }, 30);
     }
@@ -215,6 +322,7 @@
         id: obj.id,
         userA: obj.userA,
         userB: obj.userB,
+        reflexSec: obj.reflexSec,
         consentedAt: obj.consentedAt,
         revokedAt: obj.revokedAt,
         afterCheckedAt: obj.afterCheckedAt,
@@ -225,13 +333,14 @@
       return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
     }
 
-    async function createConsentRecord(userA, userB) {
+    async function createConsentRecord(userA, userB, reflexSec) {
       const now = new Date().toISOString();
       const id = Math.random().toString(36).substring(2, 8).toUpperCase();
       const record = {
         id,
         userA,
         userB,
+        reflexSec,
         consentedAt: now,
         revokedAt: null,
         afterCheckedAt: null,
@@ -280,6 +389,9 @@
       document.getElementById("record-id-display").textContent = `#${r.id}`;
       document.getElementById("disp-parties").textContent = `${r.userA} ＆ ${r.userB}`;
       document.getElementById("disp-consented-at").textContent = new Date(r.consentedAt).toLocaleString("ja-JP");
+      document.getElementById("disp-test-result").textContent = r.reflexSec
+        ? `暗算クリア / 反応速度 ${r.reflexSec}秒`
+        : "クリア済み";
       document.getElementById("disp-hash").textContent = r.hash;
 
       const badge = document.getElementById("status-badge");
@@ -325,13 +437,19 @@
     }
 
     function resetAll() {
-      if (currentRecord && !confirm("現在の画面を閉じて新規作成に戻りますか？（コピーしたURLからはいつでも再表示できます）")) return;
+      if (currentRecord && !confirm("現在の画面を閉じて新規作成に戻りますか？（コピーしたリンクからはいつでも再表示できます）")) return;
       localStorage.removeItem("consent_record_latest");
       currentRecord = null;
+      reflexPassed = false;
+      reflexElapsedSec = null;
       window.history.replaceState(null, "", window.location.pathname);
       document.getElementById("step-active").classList.add("hidden");
       document.getElementById("step-create").classList.remove("hidden");
       document.getElementById("hold-progress").style.width = "0%";
+      document.getElementById("reflex-grid").classList.add("hidden");
+      document.getElementById("reflex-start-wrap").classList.remove("hidden");
+      document.getElementById("reflex-status").textContent = "未完了";
+      document.getElementById("reflex-status").className = "text-xs font-mono text-amber-400";
       generateMathQuiz();
     }
   </script>
